@@ -77,33 +77,33 @@ export class GitHubActionRoleStage extends GitHubStage {
   public readonly role: iam.IRole;
 
   constructor(scope: Construct, id: string, props: GitHubActionRoleStageProps) {
-    if (props.existingProvider && props.provider) {
+    // Whatever is not a stage option goes to the role, so a new role option
+    // cannot be left out here.
+    const { stackName, env, stackId, existingProvider, gitHubEnvironment, jobSettings, stackCapabilities, ...roleProps } = props;
+    if (existingProvider && roleProps.provider) {
       throw new Error('Specify either existingProvider or provider, not both');
     }
 
     super(scope, id, {
-      env: props.env,
-      gitHubEnvironment: props.gitHubEnvironment,
-      jobSettings: props.jobSettings,
+      env,
+      gitHubEnvironment,
+      jobSettings,
       stackCapabilities: [
         StackCapabilities.NAMED_IAM,
-        ...(props.stackCapabilities ?? []).filter((c) => c !== StackCapabilities.NAMED_IAM),
+        ...(stackCapabilities ?? []).filter((c) => c !== StackCapabilities.NAMED_IAM),
       ],
     });
 
-    this.roleStack = new Stack(this, props.stackId ?? 'RoleStack', {
-      stackName: props.stackName,
-      env: props.env,
+    this.roleStack = new Stack(this, stackId ?? 'RoleStack', {
+      stackName,
+      env,
     });
 
     this.role = this.createRole(this.roleStack, 'github-action-role', {
-      repos: props.repos,
-      subjectClaims: props.subjectClaims,
-      roleName: props.roleName,
-      thumbprints: props.thumbprints,
-      provider: props.existingProvider
+      ...roleProps,
+      provider: existingProvider
         ? GitHubActionRole.existingGitHubActionsProvider(this.roleStack)
-        : props.provider,
+        : roleProps.provider,
     });
   }
 

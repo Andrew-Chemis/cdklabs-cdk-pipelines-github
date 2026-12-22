@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { Stack } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { ShellStep } from 'aws-cdk-lib/pipelines';
 import { Construct } from 'constructs';
@@ -55,6 +55,25 @@ describe('the role stack', () => {
     expect(s.roleStack.stackName).toEqual('my-role-stack');
     expect(s.roleStack.account).toEqual('111111111111');
     expect(s.roleStack.region).toEqual('us-east-1');
+  });
+
+  test('passes audience to the trust policy', () => {
+    Template.fromStack(stage({ audience: 'sts.amazonaws.com' }).roleStack).hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'my-role',
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Condition: Match.objectLike({
+              StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
+            }),
+          }),
+        ],
+      },
+    });
+  });
+
+  test('rejects wildcard trust when asked to', () => {
+    expect(() => stage({ repos: ['owner/*'], rejectWildcardTrust: true })).toThrow(/does not permit wildcards in repos/);
   });
 
   test('is the only stack in the stage', () => {
